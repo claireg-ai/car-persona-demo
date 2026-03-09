@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能车载用户画像系统 - 交互原型</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --panel2: #1a2236;
+    --border: #1f2d45;
+    --accent: #3b82f6;
+    --accent2: #6366f1;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --purple: #8b5cf6;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --card: #151e2d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, 'PingFang SC', sans-serif; min-height: 100vh; overflow-x: hidden; }
+
+  /* ===== LAYOUT ===== */
+  .app { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+  .topbar { background: var(--panel); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 24px; gap: 16px; z-index: 100; }
+  .topbar .logo { font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
+  .topbar .tabs { display: flex; gap: 4px; margin-left: 24px; }
+  .tab-btn { padding: 6px 16px; border-radius: 6px; border: none; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; transition: all 0.2s; }
+  .tab-btn.active { background: var(--accent); color: #fff; }
+  .tab-btn:hover:not(.active) { background: var(--border); color: var(--text); }
+  .main { display: none; grid-template-columns: 280px 1fr 320px; height: calc(100vh - 56px); overflow: hidden; }
+  .main.active { display: grid; }
+
+  /* ===== LEFT PANEL ===== */
+  .left-panel { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
+  .section-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; padding: 16px 16px 8px; }
+
+  /* Context Cards */
+  .context-card { margin: 0 12px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .ctx-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .ctx-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ctx-tag { padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 1px solid var(--border); background: var(--panel2); color: var(--text); transition: all 0.15s; }
+  .ctx-tag.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ctx-tag.warning { background: rgba(239,68,68,0.15); border-color: var(--red); color: var(--red); }
+  .ctx-tag.caution { background: rgba(245,158,11,0.15); border-color: var(--yellow); color: var(--yellow); }
+
+  /* Slider */
+  .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .slider-row label { font-size: 12px; color: var(--muted); width: 70px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); height: 4px; }
+  .slider-val { font-size: 12px; color: var(--accent); width: 36px; text-align: right; }
+
+  /* Users */
+  .user-card { margin: 0 12px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; transition: all 0.2s; }
+  .user-card:hover { border-color: var(--accent2); }
+  .user-card.selected { border-color: var(--accent); background: rgba(59,130,246,0.08); }
+  .user-head { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .av1 { background: linear-gradient(135deg, #3b82f6, #6366f1); }
+  .av2 { background: linear-gradient(135deg, #10b981, #0891b2); }
+  .av3 { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+  .av4 { background: linear-gradient(135deg, #8b5cf6, #ec4899); }
+  .user-info { flex: 1; }
+  .user-name { font-size: 13px; font-weight: 600; }
+  .user-role { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .user-badge { padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; }
+  .badge-d1 { background: rgba(59,130,246,0.2); color: var(--accent); }
+  .badge-d2 { background: rgba(16,185,129,0.2); color: var(--green); }
+  .badge-p { background: rgba(245,158,11,0.2); color: var(--yellow); }
+  .user-prefs { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .pref-tag { padding: 2px 7px; background: var(--panel2); border-radius: 10px; font-size: 11px; color: var(--muted); }
+
+  /* ===== CENTER PANEL ===== */
+  .center-panel { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Car viz */
+  .car-viz { background: var(--panel); border-bottom: 1px solid var(--border); padding: 16px; flex-shrink: 0; }
+  .car-top-view { position: relative; width: 280px; height: 160px; margin: 0 auto; }
+  .car-body { position: absolute; inset: 0; border-radius: 40px 40px 30px 30px; background: linear-gradient(180deg, var(--panel2) 0%, var(--card) 100%); border: 2px solid var(--border); }
+  .seat { position: absolute; width: 44px; height: 40px; border-radius: 8px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s; background: var(--panel2); }
+  .seat.occupied { background: rgba(59,130,246,0.15); border-color: var(--accent); color: var(--accent); }
+  .seat.occupied-d2 { background: rgba(16,185,129,0.15); border-color: var(--green); color: var(--green); }
+  .seat.occupied-p { background: rgba(245,158,11,0.15); border-color: var(--yellow); color: var(--yellow); }
+  .seat.active-driver { box-shadow: 0 0 12px rgba(59,130,246,0.5); }
+  #s-driver { top: 20px; left: 60px; }
+  #s-passenger-front { top: 20px; right: 60px; }
+  #s-passenger-bl { bottom: 20px; left: 40px; }
+  #s-passenger-bc { bottom: 20px; left: 110px; }
+  #s-passenger-br { bottom: 20px; right: 40px; }
+  .steering { position: absolute; top: 28px; left: 20px; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--muted); opacity: 0.4; }
+  .car-meta { display: flex; gap: 12px; justify-content: center; margin-top: 12px; }
+  .meta-item { text-align: center; }
+  .meta-val { font-size: 18px; font-weight: 700; color: var(--accent); }
+  .meta-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .gear-badge { padding: 4px 12px; border-radius: 6px; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .gear-d { background: rgba(59,130,246,0.2); color: var(--accent); border: 1px solid var(--accent); }
+  .gear-p { background: rgba(16,185,129,0.2); color: var(--green); border: 1px solid var(--green); }
+  .gear-r { background: rgba(239,68,68,0.2); color: var(--red); border: 1px solid var(--red); }
+
+  /* Query area */
+  .query-area { padding: 16px; flex-shrink: 0; border-bottom: 1px solid var(--border); }
+  .query-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .preset-btn { padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 12px; cursor: pointer; transition: all 0.15s; }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(59,130,246,0.08); }
+  .query-input-row { display: flex; gap: 8px; }
+  .query-input { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; }
+  .query-input:focus { border-color: var(--accent); }
+  .query-btn { padding: 10px 20px; background: var(--accent); border: none; border-radius: 10px; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+  .query-btn:hover { opacity: 0.85; }
+
+  /* Decision output */
+  .decision-scroll { flex: 1; overflow-y: auto; padding: 16px; }
+  .decision-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); gap: 12px; }
+  .decision-empty svg { opacity: 0.3; }
+  .decision-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .dc-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .dc-title { font-size: 14px; font-weight: 600; }
+  .dc-badge { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+  .badge-exec { background: rgba(16,185,129,0.2); color: var(--green); }
+  .badge-block { background: rgba(239,68,68,0.2); color: var(--red); }
+  .badge-modify { background: rgba(245,158,11,0.2); color: var(--yellow); }
+  .dc-steps { list-style: none; }
+  .dc-step { display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-start; }
+  .step-num { width: 20px; height: 20px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+  .step-num.ok { background: rgba(16,185,129,0.3); color: var(--green); }
+  .step-num.warn { background: rgba(245,158,11,0.3); color: var(--yellow); }
+  .step-num.block { background: rgba(239,68,68,0.3); color: var(--red); }
+  .step-text { font-size: 13px; line-height: 1.5; }
+  .step-text strong { color: var(--accent); }
+  .dc-result { margin-top: 12px; padding: 12px; background: var(--panel2); border-radius: 8px; border-left: 3px solid var(--green); }
+  .dc-result.blocked { border-left-color: var(--red); }
+  .dc-result.modified { border-left-color: var(--yellow); }
+  .dc-result-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .dc-result-text { font-size: 14px; font-weight: 500; }
+
+  /* ===== RIGHT PANEL ===== */
+  .right-panel { background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
+  .rules-list { padding: 0 12px 12px; }
+  .rule-item { margin-bottom: 6px; padding: 10px 12px; background: var(--card); border-radius: 8px; border-left: 3px solid var(--border); font-size: 12px; line-height: 1.5; }
+  .rule-item.l1 { border-left-color: var(--red); }
+  .rule-item.l2 { border-left-color: var(--yellow); }
+  .rule-item.l3 { border-left-color: var(--purple); }
+  .rule-item.l4 { border-left-color: var(--accent); }
+  .rule-item.l5 { border-left-color: var(--green); }
+  .rule-level { font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
+  .l1 .rule-level { color: var(--red); }
+  .l2 .rule-level { color: var(--yellow); }
+  .l3 .rule-level { color: var(--purple); }
+  .l4 .rule-level { color: var(--accent); }
+  .l5 .rule-level { color: var(--green); }
+
+  /* Memory panel */
+  .memory-panel { margin: 0 12px 12px; }
+  .memory-layer { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .mem-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .mem-title { font-size: 12px; font-weight: 600; }
+  .mem-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+  .mem-l1 { background: rgba(139,92,246,0.2); color: var(--purple); }
+  .mem-l2 { background: rgba(59,130,246,0.2); color: var(--accent); }
+  .mem-l3 { background: rgba(16,185,129,0.2); color: var(--green); }
+  .mem-items { display: flex; flex-wrap: wrap; gap: 4px; }
+  .mem-tag { padding: 2px 7px; font-size: 11px; border-radius: 10px; background: var(--panel2); color: var(--muted); }
+
+  /* ===== PAGE 2: DIMENSION TABLE ===== */
+  .dim-main { display: none; padding: 20px; overflow-y: auto; }
+  .dim-main.active { display: block; }
+  .dim-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .dim-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .dim-card-title { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .dim-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .dim-table th { text-align: left; padding: 6px 8px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+  .dim-table td { padding: 6px 8px; border-bottom: 1px solid rgba(31,45,69,0.5); vertical-align: top; line-height: 1.4; }
+  .dim-table tr:last-child td { border-bottom: none; }
+
+  /* ===== PAGE 3: WORKFLOW ===== */
+  .flow-main { display: none; padding: 20px; overflow-y: auto; }
+  .flow-main.active { display: block; }
+  .flow-container { max-width: 900px; margin: 0 auto; }
+  .flow-row { display: flex; align-items: center; gap: 0; margin-bottom: 0; }
+  .flow-node { background: var(--panel); border: 2px solid var(--border); border-radius: 12px; padding: 14px 18px; min-width: 160px; text-align: center; flex-shrink: 0; transition: all 0.2s; }
+  .flow-node:hover { border-color: var(--accent); }
+  .flow-node .fn-icon { font-size: 24px; margin-bottom: 4px; }
+  .flow-node .fn-label { font-size: 13px; font-weight: 600; }
+  .flow-node .fn-desc { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .flow-node.fn-sense { border-color: var(--purple); }
+  .flow-node.fn-nlp { border-color: var(--accent); }
+  .flow-node.fn-persona { border-color: var(--green); }
+  .flow-node.fn-conflict { border-color: var(--yellow); }
+  .flow-node.fn-exec { border-color: var(--green); }
+  .flow-arrow { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .arrow-line { width: 100%; height: 2px; background: var(--border); position: relative; }
+  .arrow-line::after { content: '▶'; position: absolute; right: -6px; top: -8px; color: var(--muted); font-size: 10px; }
+  .arrow-label { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .flow-branch { display: flex; gap: 16px; margin: 16px 0; }
+  .flow-branch-item { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .branch-title { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+  .branch-items { font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .flow-section-title { font-size: 15px; font-weight: 700; color: var(--text); margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .flow-level-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .flow-level-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; border-left: 4px solid var(--border); }
+  .flow-level-item.lvl1 { border-left-color: var(--red); }
+  .flow-level-item.lvl2 { border-left-color: var(--yellow); }
+  .flow-level-item.lvl3 { border-left-color: var(--purple); }
+  .flow-level-item.lvl4 { border-left-color: var(--accent); }
+  .flow-level-item.lvl5 { border-left-color: var(--green); }
+  .flow-level-item.lvl6 { border-left-color: var(--muted); }
+  .fli-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+  .fli-content { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+  /* ===== PAGE 4: MULTI-USER ===== */
+  .multi-main { display: none; padding: 20px; overflow-y: auto; }
+  .multi-main.active { display: block; }
+  .multi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1000px; margin: 0 auto; }
+  .multi-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .multi-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .compare-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .compare-table th { padding: 8px 10px; text-align: center; font-weight: 600; }
+  .compare-table td { padding: 8px 10px; border-top: 1px solid var(--border); text-align: center; }
+  .compare-table .row-label { text-align: left; color: var(--muted); }
+  .sim-scenario { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .sim-query { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+  .sim-results { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .sim-result-item { background: var(--panel2); border-radius: 8px; padding: 10px; }
+  .sim-user { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .sim-action { font-size: 12px; font-weight: 500; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Animations */
+  .pulse { animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .dot-green { background: var(--green); }
+  .dot-yellow { background: var(--yellow); }
+  .dot-red { background: var(--red); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">🚗 智能车载画像系统</div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('simulator')">🎮 决策模拟器</button>
+      <button class="tab-btn" onclick="switchTab('dimensions')">📊 画像维度</button>
+      <button class="tab-btn" onclick="switchTab('workflow')">🔄 业务流程</button>
+      <button class="tab-btn" onclick="switchTab('multiuser')">👥 多用户系统</button>
+    </div>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted);">
+      <span class="status-dot dot-green pulse"></span>系统运行中
+    </div>
+  </div>
+
+  <!-- PAGE 1: SIMULATOR -->
+  <div class="main active" id="page-simulator">
+    <!-- LEFT: Context + Users -->
+    <div class="left-panel">
+      <div class="section-title">🚙 车辆状态</div>
+      
+      <div class="context-card">
+        <div class="ctx-label">档位</div>
+        <div class="ctx-row">
+          <span class="ctx-tag active" onclick="setGear(this,'D')" data-val="D">D 行驶</span>
+          <span class="ctx-tag" onclick="setGear(this,'P')" data-val="P">P 驻车</span>
+          <span class="ctx-tag" onclick="setGear(this,'R')" data-val="R">R 倒车</span>
+        </div>
+      </div>
+
+      <div class="context-card">
+        <div class="ctx-label">车速 & 电量</div>
+        <div class="slider-row">
+          <label>车速</label>
+          <input type="range" min="0" max="140" value="60" oninput="updateCtx('speed', this.value)">
+          <span class="slider-val" id="val-speed">60km/h</span>
+        </div>
+        <div class="slider-row">
+          <label>电量</label>
+          <input type="range" min="0" max="100" value="65" oninput="updateCtx('battery', this.value)">
+          <span class="slider-val" id="val-battery">65%</span>
+        </div>
+      </div>
+
+      <div class="context-card">
+        <div class="ctx-label">舱外环境</div>
+        <div class="ctx-row">
+          <span class="ctx-tag active" onclick="toggleTag(this,'env')" data-val="clear">晴天</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'env')" data-val="rain">暴雨</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'env')" data-val="highway">高速</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'env')" data-val="tunnel">隧道</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'env')" data-val="repair">路面维修</span>
+        </div>
+      </div>
+
+      <div class="context-card">
+        <div class="ctx-label">任务紧急度</div>
+        <div class="ctx-row">
+          <span class="ctx-tag" onclick="toggleTag(this,'urgency')" data-val="late">即将迟到</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'urgency')" data-val="hospital">目的地医院</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'urgency')" data-val="lowbat">低电量预警</span>
+        </div>
+      </div>
+
+      <div class="context-card">
+        <div class="ctx-label">时间场景</div>
+        <div class="ctx-row">
+          <span class="ctx-tag active" onclick="toggleTag(this,'time')" data-val="morning">早高峰</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'time')" data-val="noon">中午</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'time')" data-val="evening">晚高峰</span>
+          <span class="ctx-tag" onclick="toggleTag(this,'time')" data-val="night">深夜</span>
+        </div>
+      </div>
+
+      <div class="section-title" style="margin-top:8px;">👤 在车用户</div>
+      
+      <div class="user-card selected" id="user-d1" onclick="selectUser('d1')">
+        <div class="user-head">
+          <div class="avatar av1">👨‍💼</div>
+          <div class="user-info">
+            <div class="user-name">张伟 (Driver 1)</div>
+            <div class="user-role">车主 · 主驾 · 已识别</div>
+          </div>
+          <span class="user-badge badge-d1">D1</span>
+        </div>
+        <div class="user-prefs">
+          <span class="pref-tag">🎸 摇滚/重金属</span>
+          <span class="pref-tag">🛣️ 高速路线</span>
+          <span class="pref-tag">🌡️ 降温-2℃</span>
+          <span class="pref-tag">📰 财经新闻</span>
+        </div>
+      </div>
+
+      <div class="user-card" id="user-d2" onclick="selectUser('d2')">
+        <div class="user-head">
+          <div class="avatar av2">👩‍💼</div>
+          <div class="user-info">
+            <div class="user-name">李梅 (Driver 2)</div>
+            <div class="user-role">第二驾驶员 · 独立画像</div>
+          </div>
+          <span class="user-badge badge-d2">D2</span>
+        </div>
+        <div class="user-prefs">
+          <span class="pref-tag">🎵 轻音乐</span>
+          <span class="pref-tag">🏘️ 避拥堵路线</span>
+          <span class="pref-tag">🌡️ 降温-0.5℃</span>
+          <span class="pref-tag">📖 有声书</span>
+        </div>
+      </div>
+
+      <div class="user-card" id="user-p1" onclick="selectUser('p1')">
+        <div class="user-head">
+          <div class="avatar av3">👦</div>
+          <div class="user-info">
+            <div class="user-name">小明 (乘客)</div>
+            <div class="user-role">后排右 · 带娃模式</div>
+          </div>
+          <span class="user-badge badge-p">PAX</span>
+        </div>
+        <div class="user-prefs">
+          <span class="pref-tag">🎬 动画视频</span>
+          <span class="pref-tag">🧒 儿童模式</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER: Car viz + Query + Decision -->
+    <div class="center-panel">
+      <div class="car-viz">
+        <div style="text-align:center; margin-bottom:8px;">
+          <span style="font-size:12px; color:var(--muted);">车内俯视图</span>
+        </div>
+        <div class="car-top-view">
+          <div class="car-body"></div>
+          <div class="steering"></div>
+          <div class="seat occupied active-driver" id="s-driver" title="主驾 - Driver1">D1</div>
+          <div class="seat" id="s-passenger-front" title="副驾">空</div>
+          <div class="seat" id="s-passenger-bl" title="后排左">空</div>
+          <div class="seat" id="s-passenger-bc" title="后排中">空</div>
+          <div class="seat occupied-p" id="s-passenger-br" title="后排右 - 乘客">PAX</div>
+        </div>
+        <div class="car-meta">
+          <div class="meta-item">
+            <div class="meta-val" id="gear-display">D</div>
+            <div class="meta-lbl">档位</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-val" id="speed-display">60</div>
+            <div class="meta-lbl">km/h</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-val" id="battery-display">65%</div>
+            <div class="meta-lbl">电量</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-val" id="env-display">晴☀️</div>
+            <div class="meta-lbl">环境</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="query-area">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">💬 快速指令（模糊指令触发画像推断）</div>
+        <div class="query-presets">
+          <button class="preset-btn" onclick="setQuery('我想听点歌')">我想听点歌</button>
+          <button class="preset-btn" onclick="setQuery('太热了')">太热了</button>
+          <button class="preset-btn" onclick="setQuery('导航去公司')">导航去公司</button>
+          <button class="preset-btn" onclick="setQuery('放个视频')">放个视频</button>
+          <button class="preset-btn" onclick="setQuery('打开天窗')">打开天窗</button>
+          <button class="preset-btn" onclick="setQuery('音量调到20')">音量调到20</button>
+          <button class="preset-btn" onclick="setQuery('出发吧')">出发吧</button>
+          <button class="preset-btn" onclick="setQuery('我饿了')">我饿了</button>
+        </div>
+        <div class="query-input-row">
+          <input type="text" class="query-input" id="query-input" placeholder="输入指令，例如：我想听点歌..." value="我想听点歌">
+          <button class="query-btn" onclick="runDecision()">▶ 执行决策</button>
+        </div>
+      </div>
+
+      <div class="decision-scroll" id="decision-output">
+        <div class="decision-empty">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+          <div>输入指令，查看画像决策过程</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Rules + Memory -->
+    <div class="right-panel">
+      <div class="section-title">⚡ 情境冲突决策规则</div>
+      <div class="rules-list">
+        <div class="rule-item l1">
+          <div class="rule-level">Level 1 · 硬安全约束 [最高优先级]</div>
+          行驶中禁止视频 · 倒车禁止多媒体 · 高速>100km/h禁止开窗 · 转向降音量
+        </div>
+        <div class="rule-item l2">
+          <div class="rule-level">Level 2 · 驾驶认知负荷</div>
+          即将转弯 · 恶劣天气 · 路面维修 → 降音量 / 暂停媒体
+        </div>
+        <div class="rule-item l3">
+          <div class="rule-level">Level 3 · 成员状态</div>
+          带娃模式 · 情绪异常 · 未系安全带 → 覆盖娱乐偏好
+        </div>
+        <div class="rule-item l4">
+          <div class="rule-level">Level 4 · 导航紧迫度</div>
+          电量<20% · 目的地医院 · 即将迟到 → 导航优先
+        </div>
+        <div class="rule-item l5">
+          <div class="rule-level">Level 5 · 情绪微调</div>
+          情绪状态可调整风格，不可覆盖安全与任务优先级
+        </div>
+        <div class="rule-item" style="border-left-color:var(--muted)">
+          <div class="rule-level" style="color:var(--muted)">Level 6 · 长期个性化偏好</div>
+          默认推荐依据，可被上层规则覆盖
+        </div>
+      </div>
+
+      <div class="section-title">🧠 Memory 分层策略</div>
+      <div class="memory-panel">
+        <div class="memory-layer">
+          <div class="mem-header">
+            <span class="mem-title">Layer 3 · 即时会话上下文</span>
+            <span class="mem-badge mem-l3">最高优先级</span>
+          </div>
+          <div class="mem-items" id="session-mem">
+            <span class="mem-tag" style="color:var(--green)">等待新指令...</span>
+          </div>
+        </div>
+        <div class="memory-layer">
+          <div class="mem-header">
+            <span class="mem-title">Layer 2 · 短期行为趋势</span>
+            <span class="mem-badge mem-l2">中优先级</span>
+          </div>
+          <div class="mem-items">
+            <span class="mem-tag">本周多次 → 财经节目</span>
+            <span class="mem-tag">近3天 → 早高峰摇滚</span>
+            <span class="mem-tag">倾向高速路线</span>
+          </div>
+        </div>
+        <div class="memory-layer">
+          <div class="mem-header">
+            <span class="mem-title">Layer 1 · 长期稳定偏好</span>
+            <span class="mem-badge mem-l1">基础层</span>
+          </div>
+          <div class="mem-items">
+            <span class="mem-tag">摇滚/重金属</span>
+            <span class="mem-tag">降温偏好-2℃</span>
+            <span class="mem-tag">公司→高速路线</span>
+            <span class="mem-tag">节假日→景点推荐</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">📍 画像退出机制</div>
+      <div style="padding: 0 12px 12px; font-size:12px; color:var(--muted); line-height:2;">
+        ✓ 连续3次手动改推荐<br>
+        ✓ 用户明确说"不要根据习惯"<br>
+        ✓ 新用户模式<br>
+        ✓ 隐私限制模式<br>
+        ✓ 驾驶负荷/紧急度超阈值→自动降级
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 2: DIMENSIONS -->
+  <div class="dim-main" id="page-dimensions">
+    <div style="font-size:18px; font-weight:700; margin-bottom:20px;">📊 用户画像维度设计</div>
+    <div class="dim-grid">
+      <div class="dim-card">
+        <div class="dim-card-title">⏰ 时间维度</div>
+        <table class="dim-table">
+          <tr><th>场景</th><th>典型行为</th><th>画像应用</th></tr>
+          <tr><td>早高峰</td><td>导航公司</td><td>推荐通勤歌单/新闻</td></tr>
+          <tr><td>中午</td><td>短途休息</td><td>推荐轻音乐/午餐</td></tr>
+          <tr><td>晚高峰</td><td>导航回家</td><td>推荐放松音乐</td></tr>
+          <tr><td>深夜</td><td>长途驾驶</td><td>推荐提神内容/预警</td></tr>
+          <tr><td>节假日</td><td>休闲出行</td><td>推荐景点/娱乐</td></tr>
+        </table>
+      </div>
+      <div class="dim-card">
+        <div class="dim-card-title">👥 乘员状态维度</div>
+        <table class="dim-table">
+          <tr><th>状态</th><th>触发条件</th><th>策略影响</th></tr>
+          <tr><td>独自驾驶</td><td>仅主驾识别</td><td>Driver全局优先</td></tr>
+          <tr><td>多人驾驶</td><td>多用户识别</td><td>共识/轮换机制</td></tr>
+          <tr><td>带娃模式</td><td>儿童座椅/识别</td><td>儿童内容过滤</td></tr>
+          <tr><td>携宠出行</td><td>宠物检测</td><td>温度/音量调整</td></tr>
+        </table>
+      </div>
+      <div class="dim-card">
+        <div class="dim-card-title">🚗 车身信号维度</div>
+        <table class="dim-table">
+          <tr><th>信号</th><th>数值范围</th><th>约束规则</th></tr>
+          <tr><td>档位</td><td>D/P/R/N</td><td>D禁视频，R禁多媒体</td></tr>
+          <tr><td>车速</td><td>0-140km/h</td><td>>100禁止开窗</td></tr>
+          <tr><td>电量</td><td>0-100%</td><td><20%限制功耗</td></tr>
+          <tr><td>转向灯</td><td>开/关</td><td>启动时降音量</td></tr>
+        </table>
+      </div>
+      <div class="dim-card">
+        <div class="dim-card-title">🌦️ 舱外环境维度</div>
+        <table class="dim-table">
+          <tr><th>环境</th><th>检测方式</th><th>决策影响</th></tr>
+          <tr><td>天气</td><td>API/传感器</td><td>恶劣天气降媒体干扰</td></tr>
+          <tr><td>路面状况</td><td>高精地图</td><td>复杂路面降认知负荷</td></tr>
+          <tr><td>道路维修</td><td>地图数据</td><td>触发Level 2规则</td></tr>
+          <tr><td>高速/HOV</td><td>导航信息</td><td>禁止特定操作</td></tr>
+        </table>
+      </div>
+      <div class="dim-card">
+        <div class="dim-card-title">🎭 用户情绪维度</div>
+        <table class="dim-table">
+          <tr><th>情绪状态</th><th>识别依据</th><th>内容调整</th></tr>
+          <tr><td>平静</td><td>语音/表情</td><td>维持当前偏好</td></tr>
+          <tr><td>开心</td><td>笑声检测</td><td>推荐活力歌单</td></tr>
+          <tr><td>难过</td><td>语调分析</td><td>推荐治愈系内容</td></tr>
+          <tr><td>疲劳</td><td>眼部追踪</td><td>推荐提神/警告</td></tr>
+        </table>
+      </div>
+      <div class="dim-card">
+        <div class="dim-card-title">🗺️ 导航信息维度</div>
+        <table class="dim-table">
+          <tr><th>信息</th><th>来源</th><th>画像应用</th></tr>
+          <tr><td>目的地</td><td>用户输入/历史</td><td>补全模糊指令</td></tr>
+          <tr><td>出发地</td><td>GPS定位</td><td>通勤场景识别</td></tr>
+          <tr><td>是否迟到</td><td>日历+导航</td><td>Level 4 紧迫度触发</td></tr>
+          <tr><td>路线偏好</td><td>长期画像</td><td>高速/省时优先级</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 3: WORKFLOW -->
+  <div class="flow-main" id="page-workflow">
+    <div class="flow-container">
+      <div style="font-size:18px; font-weight:700; margin-bottom:20px;">🔄 业务决策流程</div>
+      
+      <div class="flow-row" style="justify-content:center;">
+        <div class="flow-node fn-sense">
+          <div class="fn-icon">📡</div>
+          <div class="fn-label">感知层</div>
+          <div class="fn-desc">用户指令 + 车辆状态</div>
+        </div>
+        <div class="flow-arrow"><div class="arrow-line"></div></div>
+        <div class="flow-node fn-nlp">
+          <div class="fn-icon">🧠</div>
+          <div class="fn-label">NLP分流</div>
+          <div class="fn-desc">明确 / 模糊 判断</div>
+        </div>
+        <div class="flow-arrow"><div class="arrow-line"></div></div>
+        <div class="flow-node fn-persona">
+          <div class="fn-icon">👤</div>
+          <div class="fn-label">画像引擎</div>
+          <div class="fn-desc">Rerank + 偏好决策</div>
+        </div>
+        <div class="flow-arrow"><div class="arrow-line"></div></div>
+        <div class="flow-node fn-conflict">
+          <div class="fn-icon">⚖️</div>
+          <div class="fn-label">冲突协调</div>
+          <div class="fn-desc">Level 1-6 规则链</div>
+        </div>
+        <div class="flow-arrow"><div class="arrow-line"></div></div>
+        <div class="flow-node fn-exec">
+          <div class="fn-icon">✅</div>
+          <div class="fn-label">执行输出</div>
+          <div class="fn-desc">唯一且可解释的决策</div>
+        </div>
+      </div>
+
+      <div class="flow-branch" style="margin-top:20px;">
+        <div class="flow-branch-item">
+          <div class="branch-title">⚡ 强显式指令 → 直接执行</div>
+          <div class="branch-items">
+            "打开天窗" → 直接执行<br>
+            "音量调到20" → 直接执行<br>
+            <span style="color:var(--green)">✓ 不触发画像，无需推断</span>
+          </div>
+        </div>
+        <div class="flow-branch-item">
+          <div class="branch-title">🌀 弱模糊指令 → 触发画像</div>
+          <div class="branch-items">
+            "我想听点歌" → 调用Persona<br>
+            "太热了" → 结合偏好+Context<br>
+            <span style="color:var(--accent)">✓ Context约束 + Persona推荐</span>
+          </div>
+        </div>
+        <div class="flow-branch-item">
+          <div class="branch-title">⚠️ 情境冲突指令 → 安全优先</div>
+          <div class="branch-items">
+            "放个视频"(行驶中) → 拒绝/转化<br>
+            "太热了"(低电量) → 降级执行<br>
+            <span style="color:var(--yellow)">✓ Safety First，引导替代方案</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flow-section-title">🏛️ Context vs Persona 层级关系</div>
+      <div class="flow-branch">
+        <div class="flow-branch-item" style="border-color:var(--red); background:rgba(239,68,68,0.05);">
+          <div class="branch-title" style="color:var(--red)">🔴 Context（约束层）决定"可行性边界"</div>
+          <div class="branch-items">
+            车身信号（D/P/R、车速、电量）<br>
+            任务紧急度<br>
+            驾驶负荷等级<br>
+            舱外环境 · 成员状态<br>
+            <strong style="color:var(--red)">决定系统"可以做什么"与"不能做什么"</strong>
+          </div>
+        </div>
+        <div class="flow-branch-item" style="border-color:var(--green); background:rgba(16,185,129,0.05);">
+          <div class="branch-title" style="color:var(--green)">🟢 Persona（内容层）决定"执行内容"</div>
+          <div class="branch-items">
+            推荐多媒体内容<br>
+            调节幅度偏好<br>
+            默认路线策略<br>
+            风格/情绪微调<br>
+            <strong style="color:var(--green)">在Context允许的范围内个性化执行</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="flow-section-title">🎯 6级冲突决策优先级</div>
+      <div class="flow-level-list">
+        <div class="flow-level-item lvl1">
+          <div class="fli-title" style="color:var(--red)">🔴 L1 硬安全约束</div>
+          <div class="fli-content">不可被任何策略覆盖<br>行驶禁视频 · 高速禁开窗<br>倒车禁多媒体</div>
+        </div>
+        <div class="flow-level-item lvl2">
+          <div class="fli-title" style="color:var(--yellow)">🟡 L2 驾驶认知负荷</div>
+          <div class="fli-content">复杂路段抑制干扰<br>即将转弯 · 恶劣天气<br>→ 降音量 / 暂停媒体</div>
+        </div>
+        <div class="flow-level-item lvl3">
+          <div class="fli-title" style="color:var(--purple)">🟣 L3 成员状态</div>
+          <div class="fli-content">安全与舒适优先于娱乐<br>带娃 · 情绪异常<br>→ 覆盖长期偏好</div>
+        </div>
+        <div class="flow-level-item lvl4">
+          <div class="fli-title" style="color:var(--accent)">🔵 L4 导航紧迫度</div>
+          <div class="fli-content">紧急任务高于娱乐<br>电量<20% · 医院目的地<br>→ 导航策略优先</div>
+        </div>
+        <div class="flow-level-item lvl5">
+          <div class="fli-title" style="color:var(--green)">🟢 L5 情绪微调</div>
+          <div class="fli-content">调整内容风格<br>不可覆盖安全/任务<br>→ 悲伤→治愈系</div>
+        </div>
+        <div class="flow-level-item lvl6">
+          <div class="fli-title" style="color:var(--muted)">⚪ L6 个性化偏好</div>
+          <div class="fli-content">长期画像默认推荐<br>可被所有上层规则覆盖<br>→ 基础推荐依据</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 4: MULTI-USER -->
+  <div class="multi-main" id="page-multiuser">
+    <div style="font-size:18px; font-weight:700; margin-bottom:20px;">👥 千人千面多账号系统</div>
+    <div class="multi-grid">
+      <div class="multi-card">
+        <div class="multi-title">🔑 账户权限对比</div>
+        <table class="compare-table">
+          <tr>
+            <th class="row-label">能力</th>
+            <th style="color:var(--accent)">Driver 1</th>
+            <th style="color:var(--green)">Driver 2</th>
+            <th style="color:var(--yellow)">Passenger</th>
+          </tr>
+          <tr><td class="row-label">全局画像</td><td>✅</td><td>✅</td><td>❌</td></tr>
+          <tr><td class="row-label">影响全车默认</td><td>✅ 最高</td><td>🟡 当驾驶时</td><td>❌</td></tr>
+          <tr><td class="row-label">多媒体控制</td><td>✅ 全域</td><td>✅ 全域</td><td>🟡 轻量</td></tr>
+          <tr><td class="row-label">区域车控</td><td>✅</td><td>✅</td><td>✅ 仅本区域</td></tr>
+          <tr><td class="row-label">覆盖他人偏好</td><td>✅</td><td>❌</td><td>❌</td></tr>
+          <tr><td class="row-label">画像独立性</td><td>✅ 完整</td><td>✅ 完整</td><td>🟡 轻量</td></tr>
+        </table>
+      </div>
+      <div class="multi-card">
+        <div class="multi-title">🏗️ Persona数据结构</div>
+        <div style="font-size:12px; line-height:2; color:var(--muted);">
+          <div style="color:var(--red); font-weight:600; margin-bottom:4px;">Layer 1: 安全基线（不属于任何用户）</div>
+          硬安全约束规则集 · 不可修改 · 最高优先级
+          <div style="color:var(--accent); font-weight:600; margin: 10px 0 4px;">Layer 2: Driver Persona（私有）</div>
+          多媒体偏好 · 导航习惯 · 车控控制习惯<br>
+          🔒 D1与D2完全隔离，互不污染
+          <div style="color:var(--green); font-weight:600; margin: 10px 0 4px;">Layer 3: Seat Persona（区域级）</div>
+          区域车辆控制习惯 · 乘客专属轻量画像
+        </div>
+      </div>
+      <div class="multi-card" style="grid-column: 1/-1;">
+        <div class="multi-title">🎭 多用户决策场景模拟</div>
+        
+        <div class="sim-scenario">
+          <div class="sim-query">💬 指令：「太热了」</div>
+          <div class="sim-results">
+            <div class="sim-result-item">
+              <div class="sim-user">🔵 Driver 1 (主驾)</div>
+              <div class="sim-action" style="color:var(--accent)">全车温度 <strong>-2℃</strong><br><span style="color:var(--muted); font-size:11px;">偏好：大幅度调整</span></div>
+            </div>
+            <div class="sim-result-item">
+              <div class="sim-user">🟢 Driver 1 担任驾驶员，Passenger 也发指令</div>
+              <div class="sim-action" style="color:var(--yellow)">后排区域 <strong>-0.5℃</strong><br><span style="color:var(--muted); font-size:11px;">仅调乘客区域</span></div>
+            </div>
+            <div class="sim-result-item">
+              <div class="sim-user">⚠️ 电量<20%时</div>
+              <div class="sim-action" style="color:var(--red)">Context降级执行<br><strong>仅降-1℃</strong><br><span style="color:var(--muted); font-size:11px;">L4规则覆盖Persona</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sim-scenario">
+          <div class="sim-query">💬 指令：「播放音乐」</div>
+          <div class="sim-results">
+            <div class="sim-result-item">
+              <div class="sim-user">🔵 主驾为 Driver 1</div>
+              <div class="sim-action" style="color:var(--accent)">🎸 摇滚通勤歌单<br><span style="color:var(--muted); font-size:11px;">D1长期偏好</span></div>
+            </div>
+            <div class="sim-result-item">
+              <div class="sim-user">🟢 主驾切换为 Driver 2</div>
+              <div class="sim-action" style="color:var(--green)">🎵 舒缓流行音乐<br><span style="color:var(--muted); font-size:11px;">D2独立画像</span></div>
+            </div>
+            <div class="sim-result-item">
+              <div class="sim-user">👥 D1+D2同车场景</div>
+              <div class="sim-action" style="color:var(--yellow)">🤝 共识模式：<br><strong>无交集→轮换</strong><br><span style="color:var(--muted); font-size:11px;">多Persona协商</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sim-scenario">
+          <div class="sim-query">💬 指令：「出发吧」（模糊导航指令）</div>
+          <div class="sim-results">
+            <div class="sim-result-item">
+              <div class="sim-user">🔵 Driver 1 (周一早高峰)</div>
+              <div class="sim-action" style="color:var(--accent)">🏢 导航→公司<br><span style="color:var(--muted); font-size:11px;">通勤历史画像</span></div>
+            </div>
+            <div class="sim-result-item">
+              <div class="sim-user">🟢 Driver 2 (周一早高峰)</div>
+              <div class="sim-action" style="color:var(--green)">🏫 导航→幼儿园<br><span style="color:var(--muted); font-size:11px;">D2独立通勤画像</span></div>
+            </div>
+            <div class="sim-result-item">
+              <div class="sim-user">❓ 未识别用户</div>
+              <div class="sim-action" style="color:var(--muted)">进入系统默认<br><strong>询问目的地</strong><br><span style="color:var(--muted); font-size:11px;">未建立画像</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ===== State =====
+  const state = {
+    gear: 'D',
+    speed: 60,
+    battery: 65,
+    env: ['clear'],
+    urgency: [],
+    time: ['morning'],
+    selectedUser: 'd1',
+    decisionHistory: []
+  };
+
+  // ===== Tab switching =====
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    document.querySelectorAll('.main, .dim-main, .flow-main, .multi-main').forEach(p => {
+      p.classList.remove('active');
+    });
+    document.getElementById('page-' + tab).classList.add('active');
+  }
+
+  // ===== Context controls =====
+  function setGear(el, val) {
+    document.querySelectorAll('.context-card .ctx-tag[data-val="D"],[data-val="P"],[data-val="R"]').forEach(t => {
+      if(['D','P','R'].includes(t.dataset.val)) t.classList.remove('active');
+    });
+    el.classList.add('active');
+    state.gear = val;
+    document.getElementById('gear-display').textContent = val;
+    document.getElementById('gear-display').style.color = val === 'D' ? 'var(--accent)' : val === 'P' ? 'var(--green)' : 'var(--red)';
+  }
+
+  function updateCtx(key, val) {
+    state[key] = parseInt(val);
+    if (key === 'speed') {
+      document.getElementById('val-speed').textContent = val + 'km/h';
+      document.getElementById('speed-display').textContent = val;
+    }
+    if (key === 'battery') {
+      document.getElementById('val-battery').textContent = val + '%';
+      document.getElementById('battery-display').textContent = val + '%';
+      document.getElementById('battery-display').style.color = val < 20 ? 'var(--red)' : val < 40 ? 'var(--yellow)' : 'var(--accent)';
+    }
+  }
+
+  function toggleTag(el, group) {
+    if (group === 'env' || group === 'time') {
+      // single select within group
+      el.closest('.context-card').querySelectorAll('.ctx-tag').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      state[group] = [el.dataset.val];
+    } else {
+      el.classList.toggle('active');
+      const idx = state[group].indexOf(el.dataset.val);
+      if (idx >= 0) state[group].splice(idx, 1);
+      else state[group].push(el.dataset.val);
+    }
+    updateEnvDisplay();
+  }
+
+  function updateEnvDisplay() {
+    const envMap = { clear:'晴☀️', rain:'暴雨⛈️', highway:'高速🛣️', tunnel:'隧道🚇', repair:'维修🚧' };
+    const e = state.env[0] || 'clear';
+    document.getElementById('env-display').textContent = envMap[e] || '晴☀️';
+  }
+
+  function selectUser(uid) {
+    state.selectedUser = uid;
+    document.querySelectorAll('.user-card').forEach(c => c.classList.remove('selected'));
+    document.getElementById('user-' + uid).classList.add('selected');
+  }
+
+  // ===== Query =====
+  function setQuery(q) {
+    document.getElementById('query-input').value = q;
+  }
+
+  // ===== Decision Engine =====
+  function runDecision() {
+    const query = document.getElementById('query-input').value.trim();
+    if (!query) return;
+
+    const result = decisionEngine(query, state);
+    renderDecision(result);
+    updateSessionMemory(query, result);
+  }
+
+  function decisionEngine(query, ctx) {
+    // Classify query
+    const explicit = ['打开天窗','关闭天窗','音量调到','打开窗','关闭窗','开空调','关空调'].some(k => query.includes(k));
+    const ambiguous = ['听点','太热','太冷','导航去','放个视频','播放','出发','看看','我饿','找个'].some(k => query.includes(k));
+
+    if (explicit) {
+      return buildExplicitResult(query, ctx);
+    }
+    return buildPersonaResult(query, ctx);
+  }
+
+  function buildExplicitResult(query, ctx) {
+    const steps = [
+      { type: 'ok', text: `NLP分类：<strong>强显式指令</strong>，语义明确，直接执行` },
+      { type: 'ok', text: `跳过画像引擎，无需Persona推断` },
+    ];
+
+    // Check safety constraints for explicit
+    if (query.includes('天窗') && ctx.speed > 100) {
+      steps.push({ type: 'block', text: `L1安全约束触发：车速 <strong>${ctx.speed}km/h > 100km/h</strong>，高速行驶禁止操作天窗` });
+      return { query, type: 'blocked', badge: 'blocked', steps, result: '⛔ 操作被拒绝：高速行驶中禁止开关天窗。当车速降至100km/h以下后可执行。' };
+    }
+    if (query.includes('天窗') && ctx.env.includes('rain')) {
+      steps.push({ type: 'warn', text: `环境检测：当前为<strong>暴雨</strong>天气，建议保持关闭状态` });
+      return { query, type: 'modified', badge: 'modify', steps, result: '⚠️ 检测到暴雨天气，已为您保持天窗关闭，是否强制执行？' };
+    }
+
+    steps.push({ type: 'ok', text: `安全检查通过，执行指令` });
+    return { query, type: 'exec', badge: 'exec', steps, result: `✅ 已执行：${query}` };
+  }
+
+  function buildPersonaResult(query, ctx) {
+    const steps = [];
+    const user = ctx.selectedUser;
+    let resultText = '';
+    let badge = 'exec';
+
+    steps.push({ type: 'ok', text: `NLP分类：<strong>模糊指令</strong>，触发画像引擎` });
+
+    // Identify user
+    const userNames = { d1:'张伟(Driver1)', d2:'李梅(Driver2)', p1:'小明(乘客)' };
+    steps.push({ type: 'ok', text: `身份识别：当前发起用户 → <strong>${userNames[user]}</strong>，已载入Persona数据` });
+
+    // ===== VIDEO REQUEST =====
+    if (query.includes('视频') || query.includes('电影')) {
+      if (ctx.gear === 'D') {
+        steps.push({ type: 'block', text: `<strong>L1硬安全约束</strong>触发：车辆处于<strong>D档行驶状态</strong>，禁止播放视频` });
+        steps.push({ type: 'warn', text: `Persona记录：${userNames[user]}偏好${user==='p1'?'动画片':'悬疑电影'}，但Context禁止执行` });
+        steps.push({ type: 'ok', text: `降级方案：Context禁止时，转为<strong>音频内容推荐</strong>` });
+        return { query, type: 'blocked', badge: 'block', steps, result: `⛔ 行驶中禁止播放视频。\n💡 已为您推荐替代方案：${user==='p1'?'儿童有声故事《西游记》':'悬疑有声书《福尔摩斯探案集》'}` };
+      }
+      if (ctx.gear === 'P') {
+        steps.push({ type: 'ok', text: `档位 P档，Context允许播放视频` });
+        steps.push({ type: 'ok', text: `调取Persona：${userNames[user]}视频偏好 → ${user==='p1'?'动画片/儿童内容':'悬疑/犯罪类'}` });
+        return { query, type: 'exec', badge: 'exec', steps, result: `✅ 正在为${userNames[user]}播放：${user==='p1'?'🎬 《小猪佩奇》S3E5（儿童模式）':'🎬 《罪案现场》第2集（延续上次进度）'}` };
+      }
+    }
+
+    // ===== MUSIC =====
+    if (query.includes('歌') || query.includes('音乐') || query.includes('播放')) {
+      steps.push({ type: 'ok', text: `识别为<strong>多媒体/音乐请求</strong>，调取Persona` });
+
+      if (ctx.env.includes('rain') && ctx.gear === 'D') {
+        steps.push({ type: 'warn', text: `<strong>L2认知负荷</strong>：暴雨天气行驶，系统判断需降低干扰` });
+        steps.push({ type: 'ok', text: `Persona原始偏好：${user==='d2'?'轻音乐':'重金属/摇滚'}，暴雨Context下选择<strong>低刺激版本</strong>` });
+        return { query, type: 'modified', badge: 'modify', steps, result: `⚠️ 暴雨行驶中，为您切换至低刺激版本\n🎵 正在播放：${user==='d1'?'《軟搖滾精選·安全版》':user==='d2'?'《纯音乐·雨天专辑》':'《儿童轻音乐》'}（已降音量至30%）` };
+      }
+
+      const timeCtx = ctx.time[0] || 'morning';
+      const playlist = {
+        d1: { morning:'🎸 早高峰通勤摇滚歌单', noon:'🎵 午间轻摇滚精选', evening:'🎸 回家摇滚歌单', night:'🎵 深夜硬核Metal' },
+        d2: { morning:'🎵 早晨舒缓钢琴曲', noon:'🎵 午休轻音乐', evening:'🎵 下班减压音乐', night:'📖 有声书精选' },
+        p1: { morning:'🎵 儿童英语歌谣', noon:'🎵 儿童午睡音乐', evening:'🎵 儿童故事歌', night:'🎵 儿童睡前音乐' }
+      };
+      const plist = playlist[user]?.[timeCtx] || '🎵 个性化推荐歌单';
+      steps.push({ type: 'ok', text: `时间场景：<strong>${timeCtx==='morning'?'早高峰':timeCtx==='noon'?'中午':timeCtx==='evening'?'晚高峰':'深夜'}</strong>，匹配场景歌单` });
+      steps.push({ type: 'ok', text: `Memory Layer3命中：${timeCtx==='morning'&&user==='d1'?'近期早高峰均选择摇滚，置信度高':' 调取长期偏好'}` });
+      return { query, type: 'exec', badge: 'exec', steps, result: `✅ 正在为${userNames[user]}播放：${plist}` };
+    }
+
+    // ===== TEMPERATURE =====
+    if (query.includes('热') || query.includes('冷') || query.includes('温度')) {
+      const isHot = query.includes('热');
+      steps.push({ type: 'ok', text: `识别为<strong>车控·温度调节</strong>请求` });
+
+      if (ctx.battery < 20 || ctx.urgency.includes('lowbat')) {
+        steps.push({ type: 'warn', text: `<strong>L4导航紧迫度</strong>：电量 <strong>${ctx.battery}%</strong> 低于安全阈值(20%)` });
+        steps.push({ type: 'warn', text: `Persona偏好：${user==='d1'?'调温-2℃':user==='d2'?'调温-0.5℃':'小幅调整'}，但Context限制功率` });
+        return { query, type: 'modified', badge: 'modify', steps, result: `⚠️ 电量低(${ctx.battery}%)，限制空调功率\n🌡️ 仅执行小幅调温：${isHot?'-1℃':'+0.5℃'}（Persona偏好被降级）\n💡 建议前往最近充电桩：0.8km处有空位` };
+      }
+
+      const tempAdj = user === 'd1' ? (isHot?'-2℃':'+2℃') : user === 'd2' ? (isHot?'-0.5℃':'+0.5℃') : (isHot?'-0.5℃':'+0.5℃');
+      const scope = user === 'p1' ? '后排右区域' : '全车';
+      steps.push({ type: 'ok', text: `Persona调温偏好：<strong>${tempAdj}</strong>（${user==='p1'?'乘客仅调区域':'驾驶员可调全车'}）` });
+      steps.push({ type: 'ok', text: `作用范围：<strong>${scope}</strong>` });
+      return { query, type: 'exec', badge: 'exec', steps, result: `✅ 已为${userNames[user]}调节${scope}温度 <strong>${tempAdj}</strong>` };
+    }
+
+    // ===== NAVIGATION =====
+    if (query.includes('导航') || query.includes('出发') || query.includes('去')) {
+      steps.push({ type: 'ok', text: `识别为<strong>导航/位置</strong>请求` });
+      const timeCtx = ctx.time[0] || 'morning';
+
+      if (ctx.urgency.includes('late')) {
+        steps.push({ type: 'warn', text: `<strong>L4导航紧迫度</strong>：日历检测到<strong>即将迟到</strong>` });
+        steps.push({ type: 'ok', text: `强制切换至最快路线，覆盖Persona常规偏好` });
+        return { query, type: 'modified', badge: 'modify', steps, result: `⚠️ 检测到您将迟到！\n🚀 已切换最快路线（走高速G60，预计节省12分钟）\n📍 目的地：${user==='d2'?'幼儿园（9:00接送）':'公司会议室'}` };
+      }
+
+      if (query.includes('公司') || (timeCtx === 'morning' && user !== 'p1')) {
+        const dest = { d1:'公司（走高速·最快）', d2:'幼儿园→公司（避拥堵·绕行）' };
+        steps.push({ type: 'ok', text: `通勤画像命中：${timeCtx==='morning'?'早高峰':''}历史轨迹，高置信度` });
+        return { query, type: 'exec', badge: 'exec', steps, result: `✅ 已为${userNames[user]}开启导航\n📍 目的地：${dest[user]||'公司'}` };
+      }
+
+      return { query, type: 'exec', badge: 'exec', steps, result: `✅ 正在推断目的地...\n💡 根据时间和历史：是否导航至「公司」？` };
+    }
+
+    // ===== FOOD =====
+    if (query.includes('饿') || query.includes('吃')) {
+      const timeCtx = ctx.time[0];
+      steps.push({ type: 'ok', text: `识别为<strong>餐饮推荐</strong>请求` });
+      steps.push({ type: 'ok', text: `结合GPS位置 + 时间场景(${timeCtx==='noon'?'午餐时间':'用餐时段'})` });
+      return { query, type: 'exec', badge: 'exec', steps, result: `✅ 周边餐厅推荐（根据您的口味偏好）：\n1. 绿茶餐厅（0.3km，评分4.8⭐，等位5min）\n2. 日式拉面（0.5km，评分4.6⭐）\n3. 自助午餐（0.8km，午市特价¥58）` };
+    }
+
+    // Default fallback
+    steps.push({ type: 'ok', text: `画像引擎处理中，调取综合偏好...` });
+    return { query, type: 'exec', badge: 'exec', steps, result: `✅ 已理解您的指令「${query}」，正在结合画像为您个性化处理。` };
+  }
+
+  function renderDecision(result) {
+    const container = document.getElementById('decision-output');
+    const badgeMap = { exec: ['badge-exec', '✓ 执行'], block: ['badge-block', '✗ 拦截'], modify: ['badge-modify', '⚡ 降级'] };
+    const [badgeClass, badgeText] = badgeMap[result.badge] || badgeMap.exec;
+    const resultClass = result.badge === 'block' ? 'blocked' : result.badge === 'modify' ? 'modified' : '';
+
+    const card = document.createElement('div');
+    card.className = 'decision-card';
+    card.innerHTML = `
+      <div class="dc-header">
+        <div class="dc-title">「${result.query}」</div>
+        <span class="dc-badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <ul class="dc-steps">
+        ${result.steps.map((s, i) => `
+          <li class="dc-step">
+            <div class="step-num ${s.type}">${i+1}</div>
+            <div class="step-text">${s.text}</div>
+          </li>
+        `).join('')}
+      </ul>
+      <div class="dc-result ${resultClass}">
+        <div class="dc-result-label">系统决策输出</div>
+        <div class="dc-result-text">${result.result.replace(/\n/g,'<br>')}</div>
+      </div>
+    `;
+
+    if (container.querySelector('.decision-empty')) container.innerHTML = '';
+    container.prepend(card);
+  }
+
+  function updateSessionMemory(query, result) {
+    const el = document.getElementById('session-mem');
+    const tag = document.createElement('span');
+    tag.className = 'mem-tag';
+    tag.style.color = result.badge === 'exec' ? 'var(--green)' : result.badge === 'block' ? 'var(--red)' : 'var(--yellow)';
+    tag.textContent = `「${query}」→${result.badge==='exec'?'执行':result.badge==='block'?'拦截':'降级'}`;
+    el.innerHTML = '';
+    el.appendChild(tag);
+  }
+
+  // Enter key
+  document.getElementById('query-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runDecision();
+  });
+</script>
+</body>
+</html>
